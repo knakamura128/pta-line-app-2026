@@ -5,34 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LinkifiedText } from "@/app/components/linkified-text";
-import { formatSurveyScheduleInTokyo } from "@/lib/datetime";
+import { formatShortDateTimeInTokyo, formatSurveyScheduleInTokyo } from "@/lib/datetime";
+import { useLiveSurveys } from "@/lib/use-live-surveys";
 
 type LiffStatus = "idle" | "loading" | "ready" | "error" | "missing_config";
 
 type LineProfile = {
   userId: string;
   displayName: string;
-};
-
-type Survey = {
-  id: string;
-  slug: string;
-  title: string;
-  committee: string;
-  useDateRange?: boolean;
-  eventStartDate?: string | null;
-  eventEndDate?: string | null;
-  eventStartTime?: string | null;
-  eventEndTime?: string | null;
-  startsAt: string;
-  endsAt: string;
-  closeAt: string;
-  capacity: number;
-  currentApplications: number;
-  isClosed?: boolean;
-  status: string;
-  description: string;
-  hasApplied?: boolean;
 };
 
 type MyApplication = {
@@ -52,9 +32,10 @@ export default function Home() {
   const [lineProfile, setLineProfile] = useState<LineProfile | null>(null);
   const [liffStatus, setLiffStatus] = useState<LiffStatus>("idle");
   const [liffError, setLiffError] = useState<string | null>(null);
-  const [surveys, setSurveys] = useState<Survey[]>([]);
+  const { surveys, loading: surveysLoading, refreshing, error: surveysError, updatedAt, refresh } = useLiveSurveys();
+  const [search, setSearch] = useState("");
+  const [onlyRecruiting, setOnlyRecruiting] = useState(false);
   const [myApplicationSlugs, setMyApplicationSlugs] = useState<string[]>([]);
-  const [surveysLoading, setSurveysLoading] = useState(true);
   const [pendingSurveySlug, setPendingSurveySlug] = useState<string | null>(null);
   const [cancellingSurveySlug, setCancellingSurveySlug] = useState<string | null>(null);
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -66,7 +47,6 @@ export default function Home() {
       if (!liffId) {
         if (!mounted) return;
         setLiffStatus("missing_config");
-        setLiffError("NEXT_PUBLIC_LIFF_ID が未設定です。");
         return;
       }
 
@@ -103,35 +83,6 @@ export default function Home() {
       mounted = false;
     };
   }, [liffId]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadSurveys() {
-      try {
-        const response = await fetch("/api/surveys");
-        const data = (await readJson(response)) as Survey[] | ErrorPayload;
-        if (!response.ok) {
-          throw new Error("message" in data ? data.message || "募集一覧の取得に失敗しました。" : "募集一覧の取得に失敗しました。");
-        }
-
-        if (!mounted) return;
-        setSurveys(data as Survey[]);
-      } catch (error) {
-        if (!mounted) return;
-        setLiffError(error instanceof Error ? error.message : "募集一覧の取得に失敗しました。");
-      } finally {
-        if (!mounted) return;
-        setSurveysLoading(false);
-      }
-    }
-
-    void loadSurveys();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!lineProfile) {
@@ -260,30 +211,34 @@ export default function Home() {
       }
 
       setMyApplicationSlugs((current) => current.filter((slug) => slug !== surveySlug));
-      setSurveys((current) =>
-        current.map((survey) =>
-          survey.slug === surveySlug
-            ? { ...survey, currentApplications: Math.max(survey.currentApplications - 1, 0) }
-            : survey
-        )
-      );
+      refresh();
     } catch (error) {
       setLiffError(error instanceof Error ? error.message : "応募の取り消しに失敗しました。");
     } finally {
       setCancellingSurveySlug(null);
     }
   }
+  const recruitingSurveys = surveys.filter((survey) => !survey.isClosed && survey.currentApplications < survey.capacity);
+  const remainingPeople = recruitingSurveys.reduce((total, survey) => total + Math.max(0, survey.capacity - survey.currentApplications), 0);
+  const normalizedSearch = search.trim().toLocaleLowerCase("ja-JP");
+  const visibleSurveys = surveys.filter((survey) =>
+    (!onlyRecruiting || (!survey.isClosed && survey.currentApplications < survey.capacity)) &&
+    (!normalizedSearch || [survey.title, survey.committee, survey.description, survey.workDetails, ...(survey.selectionChoices ?? []).map((choice) => choice.label)]
+      .join(" ").toLocaleLowerCase("ja-JP").includes(normalizedSearch))
+  );
+
   return (
-    <div className="landing-shell">
+    <div className="landing-shell recruitment-board">
       <header className="landing-hero">
         <div className="hero-copy-wrap">
-          <p className="eyebrow">PTA Volunteer Board</p>
+          <p className="board-school-name">池本PTA</p>
           <div className="title-with-logo">
             <Image alt="池本PTAロゴ" className="hero-title-logo" height={96} priority src="/pta-logo.png" width={96} />
-            <h1>活動募集一覧</h1>
+            <h1>みんなの募集掲示板</h1>
           </div>
+          <p className="board-intro">どの活動に、あと何人？ 今のお手伝い募集をいつでも確認できます。</p>
           <div className="hero-inline">
-            <span className="status-pill">{isLineAuthed ? lineProfile?.displayName ?? "認証済み" : "未認証"}</span>
+            <span className="status-pill">{isLineAuthed ? lineProfile?.displayName ?? "認証済み" : "閲覧はログイン不要"}</span>
             <Link className="text-link" href="/me/applications">
               自分の回答一覧
             </Link>
@@ -296,9 +251,9 @@ export default function Home() {
           </div>
         </div>
         <div className="summary-card">
-          <span>公開中の募集</span>
-          <strong>{surveysLoading ? "..." : `${surveys.length}件`}</strong>
-          <p>{surveysLoading ? "募集一覧を確認中です。" : "現在応募できる活動募集の件数です。"}</p>
+          <span>いま、必要なお手伝い</span>
+          <strong>{surveysLoading ? "…" : !updatedAt ? "確認できません" : <><span className="board-summary-number">{remainingPeople}</span> 人</>}</strong>
+          <p>{surveysLoading ? "募集状況を確認しています。" : !updatedAt ? "通信状況を確認して再更新してください。" : `${recruitingSurveys.length}件の活動で募集中 ／ 公開中 ${surveys.length}件`}{updatedAt && surveysError ? "（最終更新時点）" : ""}</p>
         </div>
       </header>
 
@@ -316,58 +271,82 @@ export default function Home() {
         </p>
       </div>
 
-      <main className="survey-grid">
-        <section className="survey-column">
-          {surveysLoading ? <div className="detail-block">募集を読み込み中です。</div> : null}
-          {surveys.map((survey) => (
-            <article
-              className={`survey-card survey-open ${survey.status === "満員" && !myApplicationSlugs.includes(survey.slug) ? "survey-card-full" : ""}`}
-              key={survey.id}
-            >
-              {(() => {
-                const hasApplied = myApplicationSlugs.includes(survey.slug);
-                const isFull = survey.status === "満員";
-                const disableApply = survey.isClosed || (isFull && !hasApplied);
+      <section aria-label="募集の検索と更新状況" className="board-toolbar">
+        <div className="board-sync">
+          <div role="status">
+            <strong>{surveysError ? "更新を確認してください" : updatedAt ? "10秒ごとに自動更新" : "募集情報を取得中"}</strong>
+            <span>{updatedAt ? `最終更新 ${updatedAt.toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour12: false })}（日本時間）` : "最新の応募人数を確認しています。"}</span>
+          </div>
+          <button className="ghost-button small" disabled={refreshing} onClick={refresh} type="button">
+            {refreshing ? "更新中…" : "今すぐ更新"}
+          </button>
+        </div>
+        {surveysError ? <p className="board-sync-error" role="alert">{surveysError}{updatedAt ? " 表示中の人数は最終更新時点の情報です。" : ""}</p> : null}
+        <div className="board-filters">
+          <label className="board-search">
+            <span>募集を探す</span>
+            <input onChange={(event) => setSearch(event.target.value)} placeholder="イベント名・募集内容・委員会" type="search" value={search} />
+          </label>
+          <label className="board-toggle">
+            <input checked={onlyRecruiting} onChange={(event) => setOnlyRecruiting(event.target.checked)} type="checkbox" />
+            人手が必要な募集だけ
+          </label>
+        </div>
+      </section>
 
-                return (
-                  <>
-              <div className="survey-meta">
-                <span>{survey.committee}</span>
-                <span>{`開催期間：${formatSurveyScheduleInTokyo(survey)}`}</span>
-              </div>
-              <h2>{survey.title}</h2>
-              <p>
-                <LinkifiedText text={survey.description} />
-              </p>
-              <div className="capacity-row">
-                <span>
-                  現在 {survey.currentApplications} / {survey.capacity} 名
-                </span>
-                <span className={`tag ${survey.isClosed ? "closed" : survey.status === "満員" ? "closed" : "active"}`}>{survey.status}</span>
-              </div>
-              <button
-                className={`primary-button wide ${disableApply ? "is-disabled" : ""}`}
-                disabled={disableApply}
-                onClick={() => handleApply(survey.slug)}
-                type="button"
-              >
-                {survey.isClosed ? "締切済み" : isFull && !hasApplied ? "満員" : hasApplied ? "応募済み / 編集する" : "応募する"}
-              </button>
-              {hasApplied && !survey.isClosed ? (
-                <button
-                  className="danger-button wide secondary-action"
-                  disabled={cancellingSurveySlug === survey.slug}
-                  onClick={() => handleCancelApplication(survey.id, survey.slug)}
-                  type="button"
-                >
-                  {cancellingSurveySlug === survey.slug ? "取り消し中..." : "応募を取り消す"}
+      <main aria-label="活動の募集一覧" className="survey-grid">
+        <section className="survey-column">
+          {surveysLoading ? <div className="detail-block board-empty" role="status">募集を読み込み中です。</div> : null}
+          {!surveysLoading && !visibleSurveys.length ? (
+            <div className="detail-block board-empty">
+              <h2>{surveysError && !updatedAt ? "募集情報を取得できませんでした" : surveys.length ? "条件に合う募集はありません" : "現在、公開中の募集はありません"}</h2>
+              <p>{surveysError && !updatedAt ? "通信状況を確認して「今すぐ更新」を押してください。" : surveys.length ? "検索する言葉や絞り込みを変えてみてください。" : "新しい募集が公開されると、ここに表示されます。"}</p>
+              {surveys.length ? <button className="ghost-button" onClick={() => { setSearch(""); setOnlyRecruiting(false); }} type="button">条件をリセット</button> : null}
+            </div>
+          ) : null}
+          {visibleSurveys.map((survey) => {
+            const hasApplied = myApplicationSlugs.includes(survey.slug);
+            const isFull = survey.currentApplications >= survey.capacity;
+            const remaining = Math.max(0, survey.capacity - survey.currentApplications);
+            const disableApply = survey.isClosed || (isFull && !hasApplied);
+            return (
+              <article className={`survey-card survey-open ${isFull ? "survey-card-full" : ""}`} key={survey.id}>
+                <div className="survey-meta">
+                  <span>{survey.committee}</span>
+                  <span className={`tag ${survey.isClosed || isFull ? "closed" : "active"}`}>{survey.isClosed ? "締切" : isFull ? "満員" : "募集中"}</span>
+                </div>
+                <h2>{survey.title}</h2>
+                <p className="board-schedule">開催：{formatSurveyScheduleInTokyo(survey)}</p>
+                <p><LinkifiedText text={survey.description} /></p>
+                {survey.workDetails ? <div className="board-work"><strong>お願いしたいこと</strong><p><LinkifiedText text={survey.workDetails} /></p></div> : null}
+                <div className="board-capacity">
+                  <div className="board-capacity-head">
+                    <strong>{survey.isClosed ? "募集は締め切りました" : isFull ? "必要な人数が集まりました" : <>あと <span>{remaining}</span> 人のお手伝い</>}</strong>
+                    <span>{survey.currentApplications} / {survey.capacity} 人</span>
+                  </div>
+                  <progress aria-label={`${survey.title}の応募人数`} max={Math.max(1, survey.capacity)} value={Math.min(survey.currentApplications, survey.capacity)} />
+                </div>
+                {survey.selectionChoices?.length ? (
+                  <div className="board-choices">
+                    <strong>{survey.selectionTitle || "募集の内訳"}</strong>
+                    <ul>{survey.selectionChoices.map((choice) => (
+                      <li key={choice.label}><span>{choice.label}</span><strong>{choice.capacity > 0 ? `あと${Math.max(0, choice.capacity - choice.currentCount)}人` : `${choice.currentCount}人応募（定員なし）`}</strong></li>
+                    ))}</ul>
+                    {isFull ? <p>全体の定員に達したため、現在は新規応募を受け付けていません。</p> : null}
+                  </div>
+                ) : null}
+                <p className="board-deadline">応募締切：{formatShortDateTimeInTokyo(survey.closeAt)}（日本時間）</p>
+                <button className={`primary-button wide ${disableApply ? "is-disabled" : ""}`} disabled={disableApply} onClick={() => handleApply(survey.slug)} type="button">
+                  {survey.isClosed ? "締切済み" : isFull && !hasApplied ? "満員" : hasApplied ? "応募済み / 編集する" : "詳細を見て応募する"}
                 </button>
-              ) : null}
-                  </>
-                );
-              })()}
-            </article>
-          ))}
+                {hasApplied && !survey.isClosed ? (
+                  <button className="danger-button wide secondary-action" disabled={cancellingSurveySlug === survey.slug} onClick={() => handleCancelApplication(survey.id, survey.slug)} type="button">
+                    {cancellingSurveySlug === survey.slug ? "取り消し中..." : "応募を取り消す"}
+                  </button>
+                ) : null}
+              </article>
+            );
+          })}
         </section>
       </main>
 

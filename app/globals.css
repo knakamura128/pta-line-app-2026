@@ -15,6 +15,69 @@
   --font-body: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
 }
 
+/* Recruitment board: put the missing people and the actual work first. */
+.recruitment-board {
+  --panel: #fff;
+  --panel-strong: #fff;
+  --shadow: 0 4px 20px rgba(29, 42, 51, 0.04);
+}
+
+.recruitment-board .hero-copy-wrap { padding: 28px; }
+.recruitment-board h1 { font-size: clamp(1.5rem, 3.2vw, 2.25rem); }
+.board-school-name { margin: 0 0 12px; color: var(--accent); font-weight: 700; }
+.board-intro { line-height: 1.8; color: var(--muted); }
+.recruitment-board .summary-card { background: #115e59; }
+.recruitment-board .board-summary-number { color: white; font-size: 3.5rem; line-height: 1.2; }
+.board-toolbar { margin: 24px 0; padding: 22px; border: 1px solid var(--line); border-radius: 20px; background: white; }
+.board-sync { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.board-sync > div { display: grid; gap: 6px; }
+.board-sync span { color: var(--muted); font-size: .875rem; }
+.board-sync-error { color: #a3261b; line-height: 1.7; }
+.board-filters { display: flex; align-items: flex-end; gap: 24px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.board-search { display: grid; gap: 8px; flex: 1; font-size: .875rem; font-weight: 700; }
+.board-search input { min-width: 0; width: 100%; min-height: 48px; border: 1px solid #9aa9ae; border-radius: 10px; padding: 12px; background: white; color: var(--ink); font-size: 1rem; }
+.board-toggle { display: flex; gap: 8px; align-items: center; min-height: 48px; font-size: 1rem; cursor: pointer; }
+.board-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+.recruitment-board .survey-grid { grid-template-columns: 1fr; }
+.recruitment-board .survey-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.recruitment-board .survey-card { min-width: 0; margin: 0; padding: 24px; overflow-wrap: anywhere; }
+.recruitment-board .survey-meta { font-size: .875rem; flex-wrap: wrap; }
+.recruitment-board .survey-card h2 { font-size: 1.375rem; line-height: 1.5; margin: 16px 0 10px; }
+.recruitment-board .survey-card p { line-height: 1.8; white-space: pre-wrap; }
+.board-work { padding: 14px 16px; background: #f0f7f5; border-radius: 12px; margin: 18px 0; }
+.board-work > strong { font-size: .875rem; color: #115e59; }
+.board-work p { margin: 8px 0 0; }
+.board-capacity { margin: 24px 0 16px; }
+.board-capacity-head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.board-capacity-head > strong { color: #115e59; font-size: 1rem; }
+.board-capacity-head > strong > span { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.board-capacity-head > span { color: var(--muted); font-size: .875rem; }
+.board-capacity progress { display: block; width: 100%; height: 10px; margin-top: 12px; appearance: none; border: none; border-radius: 10px; overflow: hidden; background: #e1eeeb; }
+.board-capacity progress::-webkit-progress-bar { background: #e1eeeb; }
+.board-capacity progress::-webkit-progress-value { background: #0f766e; border-radius: 10px; }
+.board-capacity progress::-moz-progress-bar { background: #0f766e; border-radius: 10px; }
+.board-choices { margin: 20px 0; font-size: .875rem; }
+.board-choices ul { list-style: none; padding: 0; margin: 10px 0; }
+.board-choices li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.board-choices li strong { flex-shrink: 0; color: #115e59; }
+.recruitment-board .board-deadline { font-size: .875rem; }
+.board-empty { padding: 28px; grid-column: 1 / -1; }
+.recruitment-board :is(button, input, a):focus-visible { outline: 3px solid #0f766e; outline-offset: 4px; }
+.recruitment-board .ghost-button:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 760px) {
+  .recruitment-board { padding: 20px 14px 40px; }
+  .recruitment-board .landing-hero { gap: 16px; }
+  .recruitment-board .hero-copy-wrap { padding: 20px; }
+  .recruitment-board .hero-title-logo { width: 64px; height: 64px; }
+  .recruitment-board .survey-column { grid-template-columns: 1fr; }
+  .recruitment-board .survey-card { padding: 20px; }
+  .board-toolbar { padding: 18px; }
+  .board-filters { align-items: stretch; flex-direction: column; gap: 8px; }
+  .board-sync { align-items: flex-start; }
+  .board-sync button { flex-shrink: 0; }
+  .board-sync span { line-height: 1.6; }
+}
+
 * {
   box-sizing: border-box;
 }

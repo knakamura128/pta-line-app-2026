@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PTA LINE App",
-  description: "PTA activity recruitment UI prototype"
+  title: "みんなの募集掲示板 | 池本PTA",
+  description: "PTAの活動内容と、あと何人のお手伝いが必要かをいつでも確認できる募集掲示板です。"
 };
 
 export default function RootLayout({
