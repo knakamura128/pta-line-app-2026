@@ -1,10 +1,11 @@
 import type { Recruitment } from "../mock-data";
+import { progressSamples, progressTotals, type ProgressActivity } from "../progress/progress-data";
 
 export const MENU_WIDTH = 2500;
 export const MENU_HEIGHT = 1686;
-export type MenuDesign = "a" | "b" | "c";
+export type MenuDesign = "a" | "b" | "c" | "d";
 export type MenuSection = "live" | "info";
-export type TapArea = { key: string; label: string; x: number; y: number; width: number; height: number; kind: "recruitment" | "navigation" | "tab" };
+export type TapArea = { key: string; label: string; x: number; y: number; width: number; height: number; kind: "recruitment" | "navigation" | "tab" | "progress" | "overview" };
 export const existingLinks = [
   { key: "pta_web", label: "PTA公式WEB", lines: ["PTA公式", "WEB"], icon: "globe" },
   { key: "blog", label: "PTA活動ブログ", lines: ["PTA活動", "ブログ"], icon: "chat" },
@@ -34,7 +35,7 @@ function icon(name: string, x: number, y: number, size: number, color: string) {
 function remaining(event: Recruitment) { return Math.max(0, event.capacity - event.count); }
 function dateLabel(date: string) { return `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`; }
 
-export function renderRichMenu(design: MenuDesign, events: Recruitment[], updatedLabel = "12/8 09:00", section: MenuSection = "live") {
+export function renderRichMenu(design: MenuDesign, events: Recruitment[], updatedLabel = "12/8 09:00", section: MenuSection = "live", activities: ProgressActivity[] = progressSamples) {
   const areas: TapArea[] = [];
   const open = events.filter((event) => remaining(event) > 0);
   const total = open.reduce((sum, event) => sum + remaining(event), 0);
@@ -107,6 +108,32 @@ export function renderRichMenu(design: MenuDesign, events: Recruitment[], update
     });
     body += text(1250, 1309, "行をタップして、詳細・最新人数を確認", 43, "#7f9bab", 400, "middle");
     navigationGrid(1350, 336, "#223947", "#c1d1dc", false);
+  } else if (design === "d") {
+    const totals = progressTotals(activities);
+    body += rect(0, 0, 2500, 1686, "#ffffff");
+    body += text(85, 110, "池本小PTA お手伝い募集", 91, "#15251a", 700);
+    body += rect(2120, 50, 300, 115, "#04c36a", 58);
+    body += text(2270, 109, "受付中", 67, "#ffffff", 600, "middle");
+    body += text(85, 274, `あと ${totals.remaining}名`, 156, "#075c27", 700);
+    body += text(2410, 244, `応募済み ${totals.applied}名 ／ 募集目安 ${totals.target}名`, 62, "#46594b", 500, "end");
+    body += text(2410, 328, `${updatedLabel}時点 · デザイン見本`, 43, "#91a095", 400, "end");
+    body += line(70, 380, 2430, 380, "#e2e7e3", 4);
+    activities.slice(0, 14).forEach((activity, index) => {
+      const x = index < 7 ? 80 : 1300;
+      const y = 397 + (index % 7) * 149;
+      const left = Math.max(0, activity.target - activity.applied);
+      body += text(x, y + 35, activity.title, 66, "#18291d", 650);
+      body += text(x + 1090, y + 35, left === 0 ? "目安達成" : `あと${left}名`, 68, left === 0 ? "#84a18d" : "#17672e", 650, "end");
+      body += rect(x, y + 88, 755, 25, "#e2e4e5", 13);
+      body += rect(x, y + 88, 755 * Math.min(1, activity.applied / activity.target), 25, left === 0 ? "#53a378" : "#0879ff", 13);
+      body += text(x + 1090, y + 104, `${activity.applied}/${activity.target}名`, 52, "#78897c", 400, "end");
+      body += line(x, y + 144, x + 1110, y + 144, "#e6eae6", 3);
+      tap(activity.id, `${activity.title}の人数を確認`, x - 10, y - 10, 1140, 149, "progress");
+    });
+    body += rect(70, 1480, 2360, 105, "#f0f8e8", 53);
+    body += text(1250, 1533, "できることを・できる時に・できる範囲で！", 66, "#196332", 650, "middle");
+    body += text(1250, 1640, "数値は表示イメージ用の仮データです。タップして全体の進捗を見る。", 40, "#99a39a", 400, "middle");
+    tap("progress-board", "縦長の進捗一覧を見る", 0, 1460, 2500, 226, "overview");
   } else {
     body += rect(0, 0, 2500, 1686, "#f3f5ef");
     body += rect(0, 0, 1250, 173, section === "live" ? "#285d48" : "#ffffff");
